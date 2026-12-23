@@ -10,7 +10,7 @@ export type AspectRatioOption =
   | '16:9'
   | '21:9';
 
-export type SectionTab = 'board' | 'image' | 'video' | 'audio' | 'categories';
+export type SectionTab = 'board' | 'feed' | 'image' | 'video' | 'audio' | 'categories' | 'ontology';
 
 export interface MoodCategory {
   id: string;
@@ -68,7 +68,7 @@ export interface PendingCaptureDraft {
   localFileDataUrl?: string;
 }
 
-export type CanvasTool = 'select' | 'hand' | 'note';
+export type CanvasTool = 'select' | 'hand' | 'note' | 'connect';
 
 export interface CanvasNodeLayout {
   x: number;
@@ -87,14 +87,38 @@ export interface CanvasGroup {
   createdAt: number;
 }
 
+export type NoteColorId = 'amber' | 'sky' | 'sage' | 'rose' | 'lavender' | 'slate';
+export type NoteFontId = 'sans' | 'serif' | 'mono';
+
 export interface CanvasNote {
   id: string;
   x: number;
   y: number;
   width: number;
   text: string;
+  color?: NoteColorId;
+  font?: NoteFontId;
   groupId?: string | null;
   zIndex: number;
+}
+
+export type ConnectorStyle = 'solid' | 'dashed';
+
+export interface CanvasConnector {
+  id: string;
+  fromId: string;
+  toId: string;
+  label?: string;
+  colorHex: string;
+  style?: ConnectorStyle;
+  hasArrow?: boolean;
+}
+
+export interface CanvasFilterState {
+  categoryId: string | null;
+  mediaType: MediaType | 'all';
+  feeling: string | null;
+  reflectionStatus: 'all' | 'missing' | 'reflected';
 }
 
 export interface CanvasState {
@@ -102,6 +126,7 @@ export interface CanvasState {
   layouts: Record<string, CanvasNodeLayout>;
   groups: CanvasGroup[];
   notes: CanvasNote[];
+  connectors?: CanvasConnector[];
 }
 
 export interface CanvasBoard {
@@ -111,6 +136,7 @@ export interface CanvasBoard {
   layouts: Record<string, CanvasNodeLayout>;
   groups: CanvasGroup[];
   notes: CanvasNote[];
+  connectors?: CanvasConnector[];
 }
 
 export interface BoardWorkspace {
@@ -161,4 +187,6 @@ export const BLUEPRINT_LIMITS = {
   categoryNameMax: 60,
   categoryDescMax: 240,
   categoryKeywordsMax: 240,
+  boardTitleMax: 120,
+  boardPayloadMax: 200000,
 } as const;

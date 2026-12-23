@@ -6,18 +6,25 @@ import {
   computeCardHeight,
   computeGroupBounds,
   computeSnapAndGuides,
+  countActiveFilters,
   createHistory,
+  EMPTY_CANVAS_FILTERS,
   findDropTargetGroup,
   fitViewportToBounds,
+  getConnectorGeometry,
   getEffectiveCardHeight,
   getItemsInMarquee,
+  getNoteColorPreset,
+  getNoteFontPreset,
   GROUP_PADDING,
   isDirectVideoUrl,
+  matchesCanvasFilters,
   pushHistory,
   redoHistory,
   scaleGroupMembers,
   translateNodes,
   undoHistory,
+  wrapTextLines,
 } from './canvasLogic';
 import type { MoodItem } from '../types/mood';
 
@@ -161,3 +168,47 @@ test('buildDefaultCanvasState and fitViewportToBounds yield valid zoom/pan', () 
   const fit = fitViewportToBounds({ x: -400, y: -200, width: 800, height: 400 }, 1440, 900);
   assert.ok(fit.zoom >= 0.35 && fit.zoom <= 1.25);
 });
+
+test('sticky note presets resolve cleanly and wrapTextLines splits paragraphs', () => {
+  assert.equal(getNoteColorPreset('lavender').id, 'lavender');
+  assert.equal(getNoteColorPreset(undefined).id, 'amber');
+  assert.equal(getNoteFontPreset('serif').id, 'serif');
+  assert.equal(getNoteFontPreset(undefined).id, 'sans');
+
+  const lines = wrapTextLines('Keep the light calm and airy\nSecond line', 14);
+  assert.ok(lines.length >= 3);
+  assert.equal(lines[lines.length - 1], 'Second line');
+});
+
+test('getConnectorGeometry chooses closest edges and matchesCanvasFilters combines criteria', () => {
+  const geoH = getConnectorGeometry(
+    { x: 0, y: 0, width: 200, height: 100 },
+    { x: 400, y: 0, width: 200, height: 100 }
+  );
+  assert.equal(geoH.start.x, 200);
+  assert.equal(geoH.end.x, 400);
+  assert.ok(geoH.svgPath.startsWith('M 200 50 C'));
+
+  const geoV = getConnectorGeometry(
+    { x: 0, y: 0, width: 200, height: 100 },
+    { x: 0, y: 300, width: 200, height: 100 }
+  );
+  assert.equal(geoV.start.y, 100);
+  assert.equal(geoV.end.y, 300);
+
+  const f = {
+    ...EMPTY_CANVAS_FILTERS,
+    mediaType: 'video' as const,
+    reflectionStatus: 'missing' as const,
+  };
+  assert.equal(countActiveFilters(f), 2);
+  assert.equal(
+    matchesCanvasFilters({ categoryId: 'c1', mediaType: 'video', feeling: '', whySaved: '' }, f),
+    true
+  );
+  assert.equal(
+    matchesCanvasFilters({ categoryId: 'c1', mediaType: 'video', feeling: 'Calm', whySaved: 'Light' }, f),
+    false
+  );
+});
+

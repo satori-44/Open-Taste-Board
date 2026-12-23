@@ -239,14 +239,14 @@ export function CuratorDrawer({
       role="dialog"
       aria-modal="false"
       aria-label="Mood Board Curator"
-      className="fixed right-4 top-20 bottom-4 z-40 w-[min(420px,calc(100vw-32px))] flex flex-col rounded-2xl border border-[#E5E3DD] dark:border-[#27272A] bg-white dark:bg-[#141416] shadow-2xl overflow-hidden"
+      className="sh-animate-drawer fixed right-4 top-20 bottom-4 z-40 w-[min(420px,calc(100vw-32px))] flex flex-col rounded-2xl border border-[var(--sh-border)] bg-[var(--sh-surface)] shadow-2xl overflow-hidden"
     >
-      <div className="px-5 py-4 border-b border-[#E5E3DD] dark:border-[#27272A] flex items-center justify-between">
+      <div className="px-5 py-4 border-b border-[var(--sh-border)] flex items-center justify-between">
         <div>
-          <h2 className="font-display text-xl text-[#141413] dark:text-[#F4F4F5]">
+          <h2 className="font-display text-xl text-[var(--sh-text)]">
             Curator
           </h2>
-          <p className="text-xs text-[#78716C] dark:text-[#A1A1AA]">
+          <p className="text-xs text-[var(--sh-muted)]">
             Reflect, search live references, or talk through your board
           </p>
         </div>
@@ -257,7 +257,7 @@ export function CuratorDrawer({
             onClose();
           }}
           aria-label="Close curator"
-          className="p-1.5 rounded-lg text-[#57534E] dark:text-[#A1A1AA] hover:bg-[#F6F5F2] dark:hover:bg-[#1E1E22]"
+          className="sh-press p-1.5 rounded-lg text-[var(--sh-muted)] hover:bg-[var(--sh-surface-muted)]"
         >
           <X className="w-4 h-4" />
         </button>
@@ -265,7 +265,7 @@ export function CuratorDrawer({
 
       {/* Tabs */}
       <div className="px-5 pt-3">
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#F6F5F2] dark:bg-[#0B0B0C]">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--sh-surface-muted)]">
           {([
             { id: 'chat', label: 'Chat' },
             { id: 'search', label: 'Web Search' },
@@ -275,10 +275,10 @@ export function CuratorDrawer({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`py-1.5 text-xs font-medium rounded-md transition-colors ${
+              className={`sh-press py-1.5 text-xs font-medium rounded-md transition-colors ${
                 tab === t.id
-                  ? 'bg-white dark:bg-[#27272A] text-[#141413] dark:text-[#F4F4F5] shadow-sm'
-                  : 'text-[#57534E] dark:text-[#A1A1AA]'
+                  ? 'bg-[var(--sh-surface)] text-[var(--sh-text)] shadow-sm'
+                  : 'text-[var(--sh-muted)]'
               }`}
             >
               {t.label}
@@ -290,7 +290,7 @@ export function CuratorDrawer({
       {tab === 'chat' && (
         <div className="flex-1 flex flex-col min-h-0">
           <div className="px-5 pt-3 flex items-center justify-between text-xs">
-            <span className="text-[#78716C]">Response style</span>
+            <span className="text-[var(--sh-muted)]">Response style</span>
             <div className="flex items-center gap-1">
               {([
                 { id: 'fast', label: 'Fast' },
@@ -301,10 +301,10 @@ export function CuratorDrawer({
                   key={m.id}
                   type="button"
                   onClick={() => setMode(m.id)}
-                  className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                  className={`sh-press px-2 py-1 rounded text-[11px] font-medium transition-colors ${
                     mode === m.id
-                      ? 'bg-[#2563EB]/10 text-[#1D4ED8] dark:text-[#60A5FA]'
-                      : 'text-[#78716C] hover:text-[#141413] dark:hover:text-[#F4F4F5]'
+                      ? 'bg-[var(--sh-accent-soft)] text-[var(--sh-accent)]'
+                      : 'text-[var(--sh-muted)] hover:text-[var(--sh-text)]'
                   }`}
                 >
                   {m.label}
@@ -315,7 +315,7 @@ export function CuratorDrawer({
 
           <div ref={threadRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
             {messages.length === 0 ? (
-              <div className="text-xs text-[#78716C] dark:text-[#A1A1AA] space-y-2 py-6">
+              <div className="text-xs text-[var(--sh-muted)] space-y-2 py-6">
                 <p>Ask Curator to spot patterns across the feelings you saved, suggest a new category, or help turn these references into a project direction.</p>
                 <div className="flex flex-col gap-1.5 pt-2">
                   {[
@@ -326,7 +326,7 @@ export function CuratorDrawer({
                       key={q}
                       type="button"
                       onClick={() => setInput(q)}
-                      className="text-left p-2.5 rounded-lg border border-[#E5E3DD] dark:border-[#27272A] text-[#141413] dark:text-[#F4F4F5] hover:border-[#2563EB]/50 transition-colors"
+                      className="sh-press text-left p-2.5 rounded-lg border border-[var(--sh-border)] text-[var(--sh-text)] hover:bg-[var(--sh-surface-muted)] transition-colors"
                     >
                       {q}
                     </button>
@@ -342,20 +342,20 @@ export function CuratorDrawer({
                   <div
                     className={`inline-block max-w-[90%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed text-left whitespace-pre-wrap ${
                       m.role === 'user'
-                        ? 'bg-[#141413] text-white dark:bg-[#F4F4F5] dark:text-[#141413]'
-                        : 'bg-[#F6F5F2] text-[#141413] dark:bg-[#0B0B0C] dark:text-[#F4F4F5] border border-[#E5E3DD] dark:border-[#27272A]'
+                        ? 'bg-[var(--sh-accent)] text-[var(--sh-accent-fg)]'
+                        : 'bg-[var(--sh-surface-muted)] text-[var(--sh-text)] border border-[var(--sh-border)]'
                     }`}
                   >
                     {m.text}
                   </div>
                   {m.modelLabel && (
-                    <p className="text-[10px] text-[#78716C] px-1">{m.modelLabel}</p>
+                    <p className="text-[10px] text-[var(--sh-muted)] px-1">{m.modelLabel}</p>
                   )}
                 </div>
               ))
             )}
             {sending && (
-              <div className="inline-flex items-center gap-2 text-xs text-[#78716C]">
+              <div className="inline-flex items-center gap-2 text-xs text-[var(--sh-muted)]">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span>Thinking...</span>
               </div>
@@ -365,7 +365,7 @@ export function CuratorDrawer({
 
           <form
             onSubmit={handleSendChat}
-            className="p-4 border-t border-[#E5E3DD] dark:border-[#27272A] flex items-center gap-2"
+            className="p-4 border-t border-[var(--sh-border)] flex items-center gap-2"
           >
             <input
               type="text"
@@ -373,13 +373,13 @@ export function CuratorDrawer({
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about your mood board..."
               aria-label="Message curator"
-              className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-[#E5E3DD] dark:border-[#27272A] bg-[#F6F5F2] dark:bg-[#0B0B0C] text-[#141413] dark:text-[#F4F4F5]"
+              className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-[var(--sh-border)] bg-[var(--sh-surface-muted)] text-[var(--sh-text)]"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
               aria-label="Send message"
-              className="p-2 rounded-lg bg-[#141413] text-white dark:bg-[#F4F4F5] dark:text-[#141413] disabled:opacity-40"
+              className="sh-press p-2 rounded-lg bg-[var(--sh-accent)] text-[var(--sh-accent-fg)] disabled:opacity-40"
             >
               <Send className="w-4 h-4" />
             </button>
@@ -389,7 +389,7 @@ export function CuratorDrawer({
 
       {tab === 'search' && (
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+          <p className="text-xs text-[var(--sh-muted)] leading-relaxed">
             Search the live web with Google Search grounding for visual movements, photographers, filmmakers, and sound designers.
           </p>
           <form onSubmit={handleSearch} className="flex gap-2">
@@ -399,12 +399,12 @@ export function CuratorDrawer({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="e.g., quiet architectural cinema lighting"
               aria-label="Search visual references online"
-              className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-[#E5E3DD] dark:border-[#27272A] bg-[#F6F5F2] dark:bg-[#0B0B0C] text-[#141413] dark:text-[#F4F4F5]"
+              className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-[var(--sh-border)] bg-[var(--sh-surface-muted)] text-[var(--sh-text)]"
             />
             <button
               type="submit"
               disabled={searching || !searchQuery.trim()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#141413] text-white dark:bg-[#F4F4F5] dark:text-[#141413] text-xs font-medium disabled:opacity-40"
+              className="sh-press inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--sh-accent)] text-[var(--sh-accent-fg)] text-xs font-medium disabled:opacity-40"
             >
               {searching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5" />}
               <span>Search</span>
@@ -413,19 +413,19 @@ export function CuratorDrawer({
           {searchError && <p className="text-xs text-red-600 dark:text-red-400">{searchError}</p>}
           {searchResult && (
             <div className="space-y-3 pt-2">
-              <div className="text-xs text-[#141413] dark:text-[#F4F4F5] whitespace-pre-wrap leading-relaxed">
+              <div className="text-xs text-[var(--sh-text)] whitespace-pre-wrap leading-relaxed">
                 {searchResult.text}
               </div>
               {searchResult.sources.length > 0 && (
-                <div className="border-t border-[#E5E3DD] dark:border-[#27272A] pt-3 space-y-1.5">
-                  <p className="text-[11px] font-medium text-[#78716C]">Sources</p>
+                <div className="border-t border-[var(--sh-border)] pt-3 space-y-1.5">
+                  <p className="text-[11px] font-medium text-[var(--sh-muted)]">Sources</p>
                   {searchResult.sources.map((src) => (
                     <a
                       key={src.url}
                       href={src.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 text-xs text-[#2563EB] dark:text-[#60A5FA] hover:underline truncate"
+                      className="flex items-center gap-1.5 text-xs text-[var(--sh-accent)] hover:underline truncate"
                     >
                       <ExternalLink className="w-3 h-3 shrink-0" />
                       <span className="truncate">{src.title || src.url}</span>
@@ -440,18 +440,18 @@ export function CuratorDrawer({
 
       {tab === 'voice' && (
         <div className="flex-1 flex flex-col p-5 space-y-4">
-          <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+          <p className="text-xs text-[var(--sh-muted)] leading-relaxed">
             Have a real-time spoken conversation about what you're collecting and how you want your mood board to feel.
           </p>
-          <div className="flex items-center justify-between py-2 border-y border-[#E5E3DD] dark:border-[#27272A]">
-            <span className="text-xs text-[#78716C]">Session: {voiceStatus}</span>
+          <div className="flex items-center justify-between py-2 border-y border-[var(--sh-border)]">
+            <span className="text-xs text-[var(--sh-muted)]">Session: {voiceStatus}</span>
             <button
               type="button"
               onClick={voiceActive ? stopVoice : startVoice}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-colors ${
+              className={`sh-press inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-colors ${
                 voiceActive
                   ? 'bg-red-600 text-white hover:bg-red-700'
-                  : 'bg-[#141413] text-white dark:bg-[#F4F4F5] dark:text-[#141413]'
+                  : 'bg-[var(--sh-accent)] text-[var(--sh-accent-fg)]'
               }`}
             >
               {voiceActive ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
@@ -462,10 +462,10 @@ export function CuratorDrawer({
           <div className="flex-1 overflow-y-auto space-y-2.5 text-xs">
             {voiceTranscript.map((entry, idx) => (
               <div key={idx} className="leading-relaxed">
-                <span className="font-semibold text-[#141413] dark:text-[#F4F4F5] mr-1.5">
+                <span className="font-semibold text-[var(--sh-text)] mr-1.5">
                   {entry.who}:
                 </span>
-                <span className="text-[#57534E] dark:text-[#A1A1AA]">{entry.text}</span>
+                <span className="text-[var(--sh-muted)]">{entry.text}</span>
               </div>
             ))}
           </div>

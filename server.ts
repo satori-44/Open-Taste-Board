@@ -3,6 +3,8 @@ import express from 'express';
 import http from 'http';
 import path from 'path';
 import fs from 'fs';
+import dns from 'dns/promises';
+import net from 'net';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Modality, type LiveServerMessage } from '@google/genai';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -67,6 +69,267 @@ app.use(express.json({ limit: '25mb' }));
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
+});
+
+// Local folder video scanner (scans public/media & optional public/videos recursively)
+const VIDEO_FILE_RE = /\.(mp4|webm|mov|m4v|ogv|mkv)$/i;
+
+function scanVideoDirRecursive(
+  dirAbs: string,
+  urlPrefix: string,
+  relPrefix = ''
+): Array<{
+  relativePath: string;
+  url: string;
+  folderPath: string;
+  fileName: string;
+  sizeBytes: number;
+  lastModified: number;
+}> {
+  if (!fs.existsSync(dirAbs)) return [];
+  const results: Array<{
+    relativePath: string;
+    url: string;
+    folderPath: string;
+    fileName: string;
+    sizeBytes: number;
+    lastModified: number;
+  }> = [];
+
+  for (const dirent of fs.readdirSync(dirAbs, { withFileTypes: true })) {
+    const absPath = path.join(dirAbs, dirent.name);
+    const relPath = relPrefix ? `${relPrefix}/${dirent.name}` : dirent.name;
+    if (dirent.isDirectory()) {
+      results.push(...scanVideoDirRecursive(absPath, urlPrefix, relPath));
+    } else if (dirent.isFile() && VIDEO_FILE_RE.test(dirent.name)) {
+      const stat = fs.statSync(absPath);
+      const parts = relPath.split('/');
+      const folderPath = parts.length > 1 ? parts.slice(0, -1).join(' / ') : 'Media Folder';
+      results.push({
+        relativePath: relPath,
+        url: `${urlPrefix}/${relPath.split('/').map(encodeURIComponent).join('/')}`,
+        folderPath,
+        fileName: dirent.name,
+        sizeBytes: stat.size,
+        lastModified: Math.round(stat.mtimeMs),
+      });
+    }
+  }
+  return results;
+}
+
+app.get('/api/local-videos', (_req, res) => {
+  try {
+    const mediaDir = path.resolve(__dirname, './public/media');
+    const videosDir = path.resolve(__dirname, './public/videos');
+    const mediaVideos = scanVideoDirRecursive(mediaDir, '/media');
+    const customVideos = scanVideoDirRecursive(videosDir, '/videos');
+    return res.json({ videos: [...mediaVideos, ...customVideos] });
+  } catch {
+    return res.json({ videos: [] });
+  }
+});
+
+const MAX_REMOTE_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB safety cap
+
+function isPrivateOrReservedIpv4(ip: string): boolean {
+  const parts = ip.split('.').map((n) => Number(n));
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b, c] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+  if (a === 169 && b === 254) return true; // Link-local / cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
+  if (a >= 224) return true; // Multicast & reserved
+  return false;
+}
+
+function isPrivateOrReservedIp(ip: string): boolean {
+  const clean = ip.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.+$/, '');
+  const version = net.isIP(clean);
+  if (version === 4) return isPrivateOrReservedIpv4(clean);
+  if (version === 6) {
+    if (clean === '::' || clean === '::1') return true;
+    if (clean.startsWith('::ffff:')) {
+      const mapped = clean.slice(7);
+      if (net.isIP(mapped) === 4) return isPrivateOrReservedIpv4(mapped);
+      const hexParts = mapped.split(':');
+      if (hexParts.length === 2 && /^[0-9a-f]{1,4}$/i.test(hexParts[0]) && /^[0-9a-f]{1,4}$/i.test(hexParts[1])) {
+        const hi = parseInt(hexParts[0], 16);
+        const lo = parseInt(hexParts[1], 16);
+        const v4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+        return isPrivateOrReservedIpv4(v4);
+      }
+    }
+    if (/^(fc|fd)[0-9a-f]{0,2}$/i.test(clean.split(':')[0] || '')) {
+      return true; // Unique local fc00::/7
+    }
+    if (/^fe[89ab][0-9a-f]?$/i.test(clean.split(':')[0] || '')) return true; // Link-local fe80::/10
+    if (clean.startsWith('ff')) return true; // Multicast ff00::/8
+    return false;
+  }
+  return true;
+}
+
+async function validateSafePublicHttpUrl(rawUrl: string): Promise<URL> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('Enter a valid http or https video URL.');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Only http and https video links are supported.');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Authenticated URLs with embedded credentials are not allowed.');
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.localhost')
+  ) {
+    throw new Error('Local or internal network addresses cannot be downloaded.');
+  }
+
+  if (net.isIP(host) !== 0) {
+    if (isPrivateOrReservedIp(host)) {
+      throw new Error('Private or reserved IP addresses cannot be downloaded.');
+    }
+    return parsed;
+  }
+
+  const records = await dns.lookup(host, { all: true });
+  if (!records || records.length === 0) {
+    throw new Error('Could not resolve that video host.');
+  }
+  for (const rec of records) {
+    if (isPrivateOrReservedIp(rec.address)) {
+      throw new Error('That video host resolves to a restricted network address.');
+    }
+  }
+  return parsed;
+}
+
+function sanitizeAttachmentFilename(raw: string): string {
+  const base = (raw || 'stillhouse-video.mp4')
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  if (!base) return 'stillhouse-video.mp4';
+  if (!/\.(mp4|webm|mov|m4v|ogv)$/i.test(base)) return `${base}.mp4`;
+  return base;
+}
+
+// Safe remote direct-video proxy for Save to Device / Gallery
+app.get('/api/media/download', async (req, res) => {
+  const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  const rawFilename =
+    typeof req.query.filename === 'string' ? req.query.filename : 'stillhouse-video.mp4';
+  const safeFilename = sanitizeAttachmentFilename(rawFilename);
+
+  if (!rawUrl) {
+    return res.status(400).json({ error: 'Missing video URL.' });
+  }
+
+  try {
+    let currentUrl = await validateSafePublicHttpUrl(rawUrl);
+    let upstream: Response | null = null;
+
+    for (let hop = 0; hop <= 3; hop += 1) {
+      const resp = await fetch(currentUrl.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(20000),
+        headers: {
+          'User-Agent': 'StillhouseMediaSaver/1.0',
+          Accept: 'video/*,application/octet-stream;q=0.9,*/*;q=0.1',
+        },
+      });
+
+      if (resp.status >= 300 && resp.status < 400) {
+        const loc = resp.headers.get('location');
+        if (!loc || hop === 3) {
+          return res.status(400).json({ error: 'Too many redirects while fetching video.' });
+        }
+        const nextUrl = new URL(loc, currentUrl);
+        currentUrl = await validateSafePublicHttpUrl(nextUrl.toString());
+        continue;
+      }
+
+      upstream = resp;
+      break;
+    }
+
+    if (!upstream || !upstream.ok) {
+      return res.status(502).json({
+        error: `Remote server returned status ${upstream?.status || 502}.`,
+      });
+    }
+
+    const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+    const isVideoMime = contentType.startsWith('video/');
+    const isOctetWithVideoExt =
+      contentType.includes('application/octet-stream') &&
+      /\.(mp4|webm|mov|m4v|ogv)$/i.test(currentUrl.pathname);
+
+    if (!isVideoMime && !isOctetWithVideoExt) {
+      return res.status(415).json({
+        error:
+          'That URL did not return a direct video stream. Only direct .mp4, .webm, or .mov links can be saved.',
+      });
+    }
+
+    const declaredLength = Number(upstream.headers.get('content-length') || '0');
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_VIDEO_BYTES) {
+      return res.status(413).json({
+        error: 'Video exceeds the 100 MB remote save limit.',
+      });
+    }
+
+    if (!upstream.body) {
+      return res.status(502).json({ error: 'Empty response body from video host.' });
+    }
+
+    const reader = upstream.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_REMOTE_VIDEO_BYTES) {
+          await reader.cancel();
+          return res.status(413).json({
+            error: 'Video exceeds the 100 MB remote save limit.',
+          });
+        }
+        chunks.push(value);
+      }
+    }
+
+    const buffer = Buffer.concat(chunks);
+    res.setHeader('Content-Type', isVideoMime ? contentType : 'video/mp4');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    res.setHeader('Content-Length', String(buffer.byteLength));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.send(buffer);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to download remote video.';
+    return res.status(400).json({ error: message });
+  }
 });
 
 // 1. Low-latency mood categorization (gemini-3.5-flash-lite)
@@ -445,6 +708,162 @@ app.post('/api/ai/transcribe', async (req, res) => {
     return res.json({
       transcript: interaction.output_text?.trim() || '',
     });
+  } catch (err) {
+    const formatted = formatApiError(err);
+    return res.status(formatted.status).json({ error: formatted.message });
+  }
+});
+
+// 7. Auto Ontology Compilation (gemini-3.5-flash-lite structured semantic extraction)
+const ontologyCompileSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(128),
+        title: z.string().max(160),
+        mediaType: z.enum(['image', 'video', 'audio']),
+        feeling: z.string().max(180),
+        whySaved: z.string().max(600),
+        categoryName: z.string().max(80),
+      })
+    )
+    .min(1)
+    .max(60),
+});
+
+app.post('/api/ai/ontology-compile', async (req, res) => {
+  const parsed = ontologyCompileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Invalid ontology compilation payload.' });
+  }
+  const summary = parsed.data.items
+    .map(
+      (i) =>
+        `- id="${i.id}" | title="${i.title}" | type=${i.mediaType} | zone="${i.categoryName}" | feeling="${i.feeling}" | why="${i.whySaved}"`
+    )
+    .join('\n');
+
+  try {
+    const interaction = await ai.interactions.create({
+      model: 'gemini-3.5-flash-lite',
+      system_instruction:
+        'You are a semantic ontology compiler for a creative mood archive. Extract 4 to 8 canonical aesthetic/emotional concept terms, synonyms, grounding itemIds, and semantic edges between concepts.',
+      input: `Compile an ontology from these saved mood references:\n${summary}`,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            terms: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  description: { type: 'string' },
+                  synonyms: { type: 'array', items: { type: 'string' } },
+                  zoneName: { type: 'string' },
+                  itemIds: { type: 'array', items: { type: 'string' } },
+                },
+                required: ['name', 'description', 'synonyms', 'zoneName', 'itemIds'],
+              },
+            },
+            relations: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  fromName: { type: 'string' },
+                  toName: { type: 'string' },
+                  relationType: { type: 'string' },
+                  evidence: { type: 'string' },
+                },
+                required: ['fromName', 'toName', 'relationType', 'evidence'],
+              },
+            },
+          },
+          required: ['terms', 'relations'],
+        },
+      },
+    });
+    const json = JSON.parse(interaction.output_text?.trim() || '{}');
+    return res.json(json);
+  } catch (err) {
+    const formatted = formatApiError(err);
+    return res.status(formatted.status).json({ error: formatted.message });
+  }
+});
+
+// 8. Grounded Ontology Query (gemini-helium)
+const ontologyQuerySchema = z.object({
+  question: z.string().min(2).max(500),
+  terms: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        description: z.string(),
+        synonyms: z.array(z.string()),
+        zoneName: z.string(),
+        certification: z.string(),
+        itemIds: z.array(z.string()),
+      })
+    )
+    .max(30),
+  items: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        mediaType: z.string(),
+        feeling: z.string(),
+        whySaved: z.string(),
+      })
+    )
+    .max(50),
+});
+
+app.post('/api/ai/ontology-query', async (req, res) => {
+  const parsed = ontologyQuerySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Invalid ontology query.' });
+  }
+  const { question, terms, items } = parsed.data;
+  const termList = terms
+    .map(
+      (t) =>
+        `- id="${t.id}" name="${t.name}" [${t.certification}] synonyms=[${t.synonyms.join(', ')}] items=[${t.itemIds.join(', ')}]: ${t.description}`
+    )
+    .join('\n');
+  const itemList = items
+    .map((i) => `- id="${i.id}" (${i.mediaType}) "${i.title}": ${i.whySaved || i.feeling}`)
+    .join('\n');
+
+  try {
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      system_instruction:
+        'Answer questions strictly grounded in the provided ontology terms and mood archive items. Return JSON with a concise, insightful answer and the exact resolvedTermIds and matchedItemIds.',
+      input: `Question: ${question}\n\nOntology Terms:\n${termList}\n\nArchive Items:\n${itemList}`,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            answer: { type: 'string' },
+            resolvedTermIds: { type: 'array', items: { type: 'string' } },
+            matchedItemIds: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['answer', 'resolvedTermIds', 'matchedItemIds'],
+        },
+      },
+    });
+    const json = JSON.parse(interaction.output_text?.trim() || '{}');
+    return res.json(json);
   } catch (err) {
     const formatted = formatApiError(err);
     return res.status(formatted.status).json({ error: formatted.message });

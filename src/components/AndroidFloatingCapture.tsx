@@ -130,7 +130,7 @@ export function AndroidFloatingCapture({
           type="button"
           onClick={() => onToggleOpen(true)}
           aria-label="Open floating quick capture sidebar"
-          className="sm:hidden fixed right-0 top-[78%] -translate-y-1/2 z-40 flex flex-col items-center justify-center gap-1 py-2.5 pl-1.5 pr-1 rounded-l-xl bg-[#141413] text-white dark:bg-[#F4F4F5] dark:text-[#141413] shadow-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E5CE6]"
+          className="sh-press sm:hidden fixed right-0 top-[78%] -translate-y-1/2 z-40 flex flex-col items-center justify-center gap-1 py-2.5 pl-1.5 pr-1 rounded-l-xl bg-[var(--sh-accent)] text-[var(--sh-accent-fg)] shadow-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sh-accent)]"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -142,13 +142,13 @@ export function AndroidFloatingCapture({
           role="dialog"
           aria-modal="false"
           aria-label="Floating Android Quick Capture"
-          className="fixed right-4 top-20 bottom-4 z-40 w-[min(360px,calc(100vw-32px))] flex flex-col rounded-2xl border border-[#E5E3DD] dark:border-[#27272A] bg-white dark:bg-[#141416] shadow-2xl overflow-hidden"
+          className="sh-animate-drawer fixed right-4 top-20 bottom-4 z-40 w-[min(360px,calc(100vw-32px))] flex flex-col rounded-2xl border border-[var(--sh-border)] bg-[var(--sh-surface)] shadow-2xl overflow-hidden"
         >
           {/* Drawer Header */}
-          <div className="px-4 py-3.5 border-b border-[#E5E3DD] dark:border-[#27272A] flex items-center justify-between">
+          <div className="px-4 py-3.5 border-b border-[var(--sh-border)] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-[#2563EB]" />
-              <h2 className="text-sm font-semibold text-[#141413] dark:text-[#F4F4F5]">
+              <Smartphone className="w-4 h-4 text-[var(--sh-accent)]" />
+              <h2 className="text-sm font-semibold text-[var(--sh-text)]">
                 Android Floating Bar
               </h2>
             </div>
@@ -156,7 +156,7 @@ export function AndroidFloatingCapture({
               type="button"
               onClick={() => onToggleOpen(false)}
               aria-label="Collapse floating sidebar"
-              className="p-1.5 rounded-lg text-[#57534E] dark:text-[#A1A1AA] hover:bg-[#F6F5F2] dark:hover:bg-[#1E1E22]"
+              className="sh-press p-1.5 rounded-lg text-[var(--sh-muted)] hover:bg-[var(--sh-surface-muted)]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -164,7 +164,7 @@ export function AndroidFloatingCapture({
 
           {/* Segmented tabs */}
           <div className="px-4 pt-3">
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#F6F5F2] dark:bg-[#0B0B0C]">
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--sh-surface-muted)]">
               {([
                 { id: 'paste', label: 'Paste Link' },
                 { id: 'simulator', label: 'Feed Demo' },
@@ -174,10 +174,10 @@ export function AndroidFloatingCapture({
                   key={t.id}
                   type="button"
                   onClick={() => setTab(t.id)}
-                  className={`py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  className={`sh-press py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                     tab === t.id
-                      ? 'bg-white dark:bg-[#27272A] text-[#141413] dark:text-[#F4F4F5] shadow-sm'
-                      : 'text-[#57534E] dark:text-[#A1A1AA]'
+                      ? 'bg-[var(--sh-surface)] text-[var(--sh-text)] shadow-sm'
+                      : 'text-[var(--sh-muted)]'
                   }`}
                 >
                   {t.label}
@@ -190,12 +190,12 @@ export function AndroidFloatingCapture({
           <div className="flex-1 overflow-y-auto p-4">
             {tab === 'paste' && (
               <form onSubmit={handleCaptureSubmit} className="space-y-4">
-                <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+                <p className="text-xs text-[var(--sh-muted)] leading-relaxed">
                   Copied a video, reel, picture, or audio link from social media? Paste it below — Stillhouse routes it to the right section and asks how it makes you feel.
                 </p>
 
                 <div>
-                  <label htmlFor="quick-link" className="block text-xs font-medium text-[#141413] dark:text-[#F4F4F5] mb-1.5">
+                  <label htmlFor="quick-link" className="block text-xs font-medium text-[var(--sh-text)] mb-1.5">
                     Social media or media URL
                   </label>
                   <div className="flex gap-2">
@@ -205,13 +205,13 @@ export function AndroidFloatingCapture({
                       value={pastedLink}
                       onChange={(e) => setPastedLink(e.target.value)}
                       placeholder="https://instagram.com/reel/..."
-                      className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-[#E5E3DD] dark:border-[#27272A] bg-[#F6F5F2] dark:bg-[#0B0B0C] text-[#141413] dark:text-[#F4F4F5]"
+                      className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-[var(--sh-border)] bg-[var(--sh-surface-muted)] text-[var(--sh-text)]"
                     />
                     <button
                       type="button"
                       onClick={handlePasteClipboard}
                       aria-label="Paste from clipboard"
-                      className="px-2.5 rounded-lg border border-[#E5E3DD] dark:border-[#27272A] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#F4F4F5]"
+                      className="sh-press px-2.5 rounded-lg border border-[var(--sh-border)] text-[var(--sh-muted)] hover:text-[var(--sh-text)]"
                     >
                       <ClipboardPaste className="w-4 h-4" />
                     </button>
@@ -219,13 +219,13 @@ export function AndroidFloatingCapture({
                 </div>
 
                 {pastedLink.trim() && (
-                  <div className="p-3 rounded-lg bg-[#F6F5F2] dark:bg-[#0B0B0C] border border-[#E5E3DD] dark:border-[#27272A] flex items-center gap-2 text-xs">
+                  <div className="p-3 rounded-lg bg-[var(--sh-surface-muted)] border border-[var(--sh-border)] flex items-center gap-2 text-xs">
                     {detectMediaFromUrl(pastedLink).mediaType === 'video' ? (
-                      <Film className="w-4 h-4 text-[#2563EB] shrink-0" />
+                      <Film className="w-4 h-4 text-[var(--sh-accent)] shrink-0" />
                     ) : (
-                      <ImageIcon className="w-4 h-4 text-[#2563EB] shrink-0" />
+                      <ImageIcon className="w-4 h-4 text-[var(--sh-accent)] shrink-0" />
                     )}
-                    <span className="text-[#141413] dark:text-[#F4F4F5] truncate">
+                    <span className="text-[var(--sh-text)] truncate">
                       Routes to <strong className="capitalize">{detectMediaFromUrl(pastedLink).mediaType}</strong> section · {detectMediaFromUrl(pastedLink).sourceLabel}
                     </span>
                   </div>
@@ -235,27 +235,27 @@ export function AndroidFloatingCapture({
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 text-xs font-medium rounded-lg bg-[#141413] text-white dark:bg-[#F4F4F5] dark:text-[#141413] hover:opacity-90 transition-opacity"
+                  className="sh-press w-full py-2.5 text-xs font-medium rounded-lg bg-[var(--sh-accent)] text-[var(--sh-accent-fg)] hover:opacity-90 transition-opacity"
                 >
                   Capture &amp; Add Reflection
                 </button>
 
-                <div className="pt-3 border-t border-[#E5E3DD] dark:border-[#27272A] space-y-2">
-                  <p className="text-[11px] font-medium text-[#78716C] dark:text-[#A1A1AA]">
+                <div className="pt-3 border-t border-[var(--sh-border)] space-y-2">
+                  <p className="text-[11px] font-medium text-[var(--sh-muted)]">
                     Try a sample social link
                   </p>
                   <div className="flex flex-col gap-1.5">
                     <button
                       type="button"
                       onClick={() => setPastedLink('https://www.youtube.com/shorts/aqz-KE-bpKQ')}
-                      className="text-left text-xs text-[#2563EB] dark:text-[#60A5FA] hover:underline truncate"
+                      className="text-left text-xs text-[var(--sh-accent)] hover:underline truncate"
                     >
                       YouTube Short video link
                     </button>
                     <button
                       type="button"
                       onClick={() => setPastedLink('https://www.instagram.com/reel/Cx8910Calm/')}
-                      className="text-left text-xs text-[#2563EB] dark:text-[#60A5FA] hover:underline truncate"
+                      className="text-left text-xs text-[var(--sh-accent)] hover:underline truncate"
                     >
                       Instagram Reel link
                     </button>

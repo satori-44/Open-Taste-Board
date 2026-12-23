@@ -142,13 +142,18 @@ export function HoverVideoMedia({
 
       {/* Bottom duration / live playing badge */}
       <div
+        style={
+          isHovered && isPlaying
+            ? { backgroundColor: 'var(--sh-accent)', color: 'var(--sh-accent-fg)' }
+            : undefined
+        }
         className={`absolute bottom-2.5 left-2.5 z-10 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums backdrop-blur-sm transition-colors pointer-events-none ${
           isHovered && isPlaying
-            ? 'bg-[#5E5CE6]/90 text-white'
+            ? 'shadow-sm'
             : 'bg-black/70 text-white'
         }`}
       >
-        <Play className={`w-2.5 h-2.5 fill-white ${isHovered && isPlaying ? 'animate-pulse' : ''}`} />
+        <Play className={`w-2.5 h-2.5 fill-current ${isHovered && isPlaying ? 'animate-pulse' : ''}`} />
         <span>
           {isHovered && isPlaying ? 'Playing' : item.duration || 'Hover to play'}
         </span>
@@ -164,7 +169,7 @@ export function HoverVideoMedia({
             setMuted((m) => !m);
           }}
           aria-label={muted ? 'Unmute video preview' : 'Mute video preview'}
-          className="absolute bottom-2.5 right-2.5 z-20 p-1.5 rounded-md bg-black/70 hover:bg-black/90 text-white transition-colors"
+          className="sh-press absolute bottom-2.5 right-2.5 z-20 p-1.5 rounded-md bg-black/70 hover:bg-black/90 text-white transition-colors"
         >
           {muted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
         </button>
@@ -177,8 +182,8 @@ export function HoverVideoMedia({
           className="absolute bottom-0 left-0 right-0 h-[3px] bg-white/25 z-10 pointer-events-none"
         >
           <div
-            style={{ width: `${progress}%` }}
-            className="h-full bg-[#5E5CE6] transition-[width] duration-100 ease-linear"
+            style={{ width: `${progress}%`, backgroundColor: 'var(--sh-accent)' }}
+            className="h-full transition-[width] duration-100 ease-linear"
           />
         </div>
       )}

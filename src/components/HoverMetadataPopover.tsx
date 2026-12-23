@@ -52,8 +52,8 @@ export function HoverMetadataPopover({
       onDoubleClick={(e) => e.stopPropagation()}
       className={
         isOverlay
-          ? 'stitch-glass absolute left-2.5 right-2.5 bottom-2.5 z-30 rounded-xl p-3 text-left transition-all duration-150 shadow-lg'
-          : "stitch-glass absolute left-0 top-[calc(100%+26px)] z-[150] w-[288px] max-w-[340px] rounded-2xl p-3.5 text-left transition-all duration-150 shadow-xl before:content-[''] before:absolute before:-top-8 before:left-0 before:right-0 before:h-8"
+          ? 'stitch-glass sh-animate-pop absolute left-2.5 right-2.5 bottom-2.5 z-30 rounded-2xl p-3 text-left shadow-lg'
+          : "stitch-glass sh-animate-pop absolute left-0 top-[calc(100%+26px)] z-[150] w-[288px] max-w-[340px] rounded-2xl p-3.5 text-left shadow-xl before:content-[''] before:absolute before:-top-8 before:left-0 before:right-0 before:h-8"
       }
     >
       {/* Top row: category dot + name + media type/duration */}
@@ -73,23 +73,26 @@ export function HoverMetadataPopover({
             {category?.name || 'Uncategorized'}
           </span>
         </div>
-        <span className="text-[10px] font-mono tabular-nums text-[#71717A] dark:text-[#A1A1AA] shrink-0">
+        <span className="text-[10px] font-mono tabular-nums text-[var(--sh-muted)] shrink-0">
           {formattedMeta}
         </span>
       </div>
 
       {/* Feeling anchor */}
       {!unreflected && item.feeling && (
-        <p className="text-[11px] font-medium text-[#141413] dark:text-[#F4F4F5] mb-1 truncate">
+        <p className="text-[11px] font-medium text-[var(--sh-text)] mb-1 truncate">
           {item.feeling}
         </p>
       )}
 
       {/* Reflection note */}
       {unreflected ? (
-        <div className="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg bg-[#5E5CE6]/10 dark:bg-[#7B78FF]/14 mb-2">
-          <span className="text-[11px] text-[#4338CA] dark:text-[#C7C6FF] flex items-center gap-1">
-            <Sparkles className="w-3 h-3 shrink-0" />
+        <div
+          style={{ backgroundColor: 'var(--sh-accent-soft)' }}
+          className="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-xl mb-2"
+        >
+          <span className="text-[11px] text-[var(--sh-text)] flex items-center gap-1">
+            <Sparkles className="w-3 h-3 text-[var(--sh-accent)] shrink-0" />
             <span>No reflection note yet</span>
           </span>
           <button
@@ -98,7 +101,7 @@ export function HoverMetadataPopover({
               e.stopPropagation();
               onEditReflection(item);
             }}
-            className="text-[11px] font-semibold text-[#4338CA] dark:text-[#D5D4FF] hover:underline shrink-0"
+            className="text-[11px] font-semibold text-[var(--sh-accent)] hover:underline shrink-0"
           >
             Add
           </button>
@@ -107,16 +110,16 @@ export function HoverMetadataPopover({
         <div className="flex items-start gap-1.5 mb-2.5">
           <Quote
             aria-hidden="true"
-            className="w-3 h-3 text-[#5E5CE6] dark:text-[#8E8BFF] opacity-80 shrink-0 mt-0.5"
+            className="w-3 h-3 text-[var(--sh-accent)] opacity-80 shrink-0 mt-0.5"
           />
-          <p className="text-xs text-[#3F3F46] dark:text-[#D4D4D8] leading-relaxed line-clamp-3">
+          <p className="text-xs text-[var(--sh-muted)] leading-relaxed line-clamp-3">
             {item.whySaved}
           </p>
         </div>
       )}
 
       {/* Source link & quick actions */}
-      <div className="pt-2 border-t border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between gap-2">
+      <div className="pt-2 border-t border-[var(--sh-border)] flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           {source.href ? (
             <a
@@ -124,7 +127,7 @@ export function HoverMetadataPopover({
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4338CA] dark:text-[#A5A3FF] hover:underline min-w-0"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--sh-accent)] hover:underline min-w-0"
               title={`Open ${source.href}`}
             >
               <ExternalLink className="w-3 h-3 shrink-0" />
@@ -133,7 +136,7 @@ export function HoverMetadataPopover({
               </span>
             </a>
           ) : (
-            <span className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] truncate">
+            <span className="text-[11px] text-[var(--sh-muted)] truncate">
               {source.label}
             </span>
           )}
@@ -144,7 +147,7 @@ export function HoverMetadataPopover({
               onClick={handleCopySource}
               title={copied ? 'Link copied' : 'Copy source link'}
               aria-label="Copy source link"
-              className="p-1 rounded-md text-[#71717A] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#F4F4F5] hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+              className="sh-press p-1 rounded-md text-[var(--sh-muted)] hover:text-[var(--sh-text)] hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
             >
               {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
             </button>
@@ -159,7 +162,7 @@ export function HoverMetadataPopover({
                 e.stopPropagation();
                 onEditReflection(item);
               }}
-              className="px-2 py-1 rounded-md text-[11px] font-medium text-[#57534E] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#F4F4F5] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              className="sh-press px-2 py-1 rounded-lg text-[11px] font-medium text-[var(--sh-muted)] hover:text-[var(--sh-text)] hover:bg-black/5 dark:hover:bg-white/10"
             >
               Edit
             </button>
@@ -172,7 +175,7 @@ export function HoverMetadataPopover({
             }}
             aria-label={`Inspect ${item.title}`}
             title="Inspect fullscreen"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-[#141413] text-white dark:bg-[#F4F4F5] dark:text-[#141413] hover:opacity-90 transition-opacity"
+            className="sh-press inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--sh-accent)] text-[var(--sh-accent-fg)] hover:opacity-90"
           >
             <Maximize2 className="w-2.5 h-2.5" />
             <span>Open</span>

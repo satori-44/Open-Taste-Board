@@ -115,6 +115,18 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    // Validation Blueprint: MoodBoard
+    function isValidMoodBoard(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'payloadJson', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'payloadJson', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.title, 1, 120)
+        && isValidString(data.payloadJson, 2, 200000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // User profile (owner-only isolation)
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -192,6 +204,27 @@ service cloud.firestore {
           && incoming().createdAt == request.time;
         allow update: if false;
         allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+
+      // User mood boards (spatial canvas layouts, groups, notes, connectors)
+      match /boards/{boardId} {
+        allow get: if isValidId(userId) && isValidId(boardId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(boardId)
+          && isOwner(userId)
+          && isValidMoodBoard(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(boardId)
+          && isOwner(userId)
+          && isValidMoodBoard(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'payloadJson', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(boardId) && isOwner(userId);
       }
     }
   }

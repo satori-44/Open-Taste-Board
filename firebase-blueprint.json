@@ -233,6 +233,43 @@
         }
       },
       "required": ["ownerId", "role", "text", "modelLabel", "createdAt"]
+    },
+    "MoodBoard": {
+      "title": "MoodBoard",
+      "description": "Synced canvas mood board containing layouts, groups, sticky notes, and connectors as compact JSON.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Board display name."
+        },
+        "payloadJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200000,
+          "description": "Compact JSON payload storing layouts, groups, notes, and connectors."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerId", "title", "payloadJson", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -251,6 +288,10 @@
     "/users/{userId}/chatMessages/{messageId}": {
       "schema": { "$ref": "#/entities/ChatMessage" },
       "description": "User's saved curator conversation messages."
+    },
+    "/users/{userId}/boards/{boardId}": {
+      "schema": { "$ref": "#/entities/MoodBoard" },
+      "description": "User's synced mood board canvases (layouts, groups, notes, connectors)."
     }
   }
 }

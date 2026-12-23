@@ -13,6 +13,9 @@ import {
   suggestCategoryFromReflection,
   validateMoodItemDraft,
 } from '../utils/moodLogic';
+import { isDirectVideoUrl } from '../utils/canvasLogic';
+import { extractLocalVideoMetadata, isVideoFile } from '../utils/localVideoUpload';
+import { triggerTactileFeedback } from '../utils/tactileFeedback';
 
 interface SaveReflectionModalProps {
   open: boolean;
@@ -55,14 +58,19 @@ export function SaveReflectionModal({
   const [userPickedCategory, setUserPickedCategory] = useState(false);
   const [suggestionNote, setSuggestionNote] = useState('');
   const [classifying, setClassifying] = useState(false);
+  const [processingVideo, setProcessingVideo] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [error, setError] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setError('');
     setSuggestionNote('');
+    setProcessingVideo(false);
+    setIsDraggingFile(false);
     if (initialDraft) {
       setMediaUrl(initialDraft.mediaUrl);
       setMediaType(initialDraft.mediaType);
@@ -109,31 +117,90 @@ export function SaveReflectionModal({
     }
   };
 
-  const handleLocalFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      if (!result) return;
-      if (file.type.startsWith('video/')) {
+  const processSelectedFile = async (file: File) => {
+    setError('');
+    if (isVideoFile(file)) {
+      setProcessingVideo(true);
+      try {
+        const meta = await extractLocalVideoMetadata(file);
         setMediaType('video');
-        setAspectRatio('16:9');
-      } else if (file.type.startsWith('audio/')) {
-        setMediaType('audio');
-        setAspectRatio('4:3');
-      } else {
-        setMediaType('image');
-        setAspectRatio('4:3');
+        setMediaUrl(meta.objectUrl);
+        setPosterUrl(meta.posterUrl);
+        setAspectRatio(meta.aspectRatio);
+        setDuration(meta.duration);
+        setSourceLabel('Local Video');
+        if (!title.trim()) {
+          setTitle(meta.title);
+        }
+        triggerTactileFeedback('success');
+      } finally {
+        setProcessingVideo(false);
       }
-      setMediaUrl(result);
+      return;
+    }
+
+    if (file.type.startsWith('audio/')) {
+      setMediaType('audio');
+      setAspectRatio('4:3');
+      setMediaUrl(URL.createObjectURL(file));
+      setPosterUrl('');
+      setDuration('');
+      setSourceLabel('Local Audio');
+      if (!title.trim()) {
+        setTitle(file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
+      }
+      triggerTactileFeedback('success');
+      return;
+    }
+
+    if (file.size > 1_200_000) {
+      setMediaType('image');
+      setAspectRatio('4:3');
+      setMediaUrl(URL.createObjectURL(file));
+      setPosterUrl('');
+      setDuration('');
       setSourceLabel('Local Upload');
       if (!title.trim()) {
         setTitle(file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
       }
+      triggerTactileFeedback('success');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) return;
+      setMediaType('image');
+      setAspectRatio('4:3');
+      setMediaUrl(result);
+      setPosterUrl('');
+      setDuration('');
+      setSourceLabel('Local Upload');
+      if (!title.trim()) {
+        setTitle(file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
+      }
+      triggerTactileFeedback('success');
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleLocalFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     e.target.value = '';
+    if (!file) return;
+    void processSelectedFile(file);
+  };
+
+  const handleDropFileInModal = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+    const file = Array.from(e.dataTransfer.files || []).find(
+      (f) => f.type.startsWith('image/') || isVideoFile(f) || f.type.startsWith('audio/')
+    );
+    if (file) {
+      void processSelectedFile(file);
+    }
   };
 
   const handleAutoCategorize = async () => {
@@ -226,41 +293,44 @@ export function SaveReflectionModal({
   const canPreviewImage =
     mediaType === 'image' &&
     (mediaUrl.startsWith('data:image/') ||
+      mediaUrl.startsWith('blob:') ||
       mediaUrl.startsWith('/src/assets/') ||
       /\.(jpg|jpeg|png|webp|gif|avif)(\?.*)?$/i.test(mediaUrl));
+
+  const canPreviewVideo = mediaType === 'video' && isDirectVideoUrl(mediaUrl);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Save to mood board with reflection"
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#141416] border border-[#E5E3DD] dark:border-[#27272A]">
-        <div className="px-6 py-5 border-b border-[#E5E3DD] dark:border-[#27272A] flex items-center justify-between">
+      <div className="sh-animate-sheet w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[var(--sh-surface)] border border-[var(--sh-border)] shadow-2xl">
+        <div className="px-6 py-5 border-b border-[var(--sh-border)] flex items-center justify-between">
           <div>
-            <h2 className="font-display text-2xl text-[#141413] dark:text-[#F4F4F5]">
+            <h2 className="font-display text-2xl text-[var(--sh-text)]">
               Save to canvas
             </h2>
-            <p className="text-xs text-[#78716C] dark:text-[#A1A1AA] mt-0.5">
-              Quick-save right onto your board now, or add why you kept it and how it feels.
+            <p className="text-xs text-[var(--sh-muted)] mt-0.5">
+              Quick-save images or device videos right onto your board, or add why you kept it.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close save modal"
-            className="p-2 rounded-lg text-[#57534E] dark:text-[#A1A1AA] hover:bg-[#F6F5F2] dark:hover:bg-[#1F1F24]"
+            className="sh-press sh-edge-glow p-2 rounded-full text-[var(--sh-muted)] hover:bg-black/5 dark:hover:bg-white/10"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {/* Media type selector */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Media type selector & local device upload controls */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div
-              className="flex items-center gap-1 p-1 rounded-lg bg-[#F6F5F2] dark:bg-[#0B0B0C]"
+              className="flex items-center gap-1 p-1 rounded-full bg-[var(--sh-surface-muted)]"
               role="group"
               aria-label="Media section"
             >
@@ -273,10 +343,10 @@ export function SaveReflectionModal({
                   key={id}
                   type="button"
                   onClick={() => setMediaType(id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                  className={`sh-press inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-full ${
                     mediaType === id
-                      ? 'bg-white dark:bg-[#27272A] text-[#141413] dark:text-[#F4F4F5] shadow-sm'
-                      : 'text-[#57534E] dark:text-[#A1A1AA]'
+                      ? 'bg-[var(--sh-accent)] text-[var(--sh-accent-fg)] shadow-sm'
+                      : 'text-[var(--sh-muted)] hover:text-[var(--sh-text)]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -285,27 +355,74 @@ export function SaveReflectionModal({
               ))}
             </div>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*,video/*,audio/*"
-              onChange={handleLocalFile}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E5E3DD] dark:border-[#27272A] text-[#141413] dark:text-[#F4F4F5] hover:border-[#2563EB]/60"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Choose file</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/*"
+                data-testid="local-video-upload-input"
+                aria-label="Upload video from device"
+                onChange={handleLocalFile}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => videoInputRef.current?.click()}
+                disabled={processingVideo}
+                className="sh-press sh-edge-glow inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full border border-[var(--sh-border)] bg-[var(--sh-surface-muted)] text-[var(--sh-text)] hover:border-[var(--sh-accent)]/60 disabled:opacity-60"
+              >
+                {processingVideo ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--sh-accent)]" />
+                ) : (
+                  <Film className="w-3.5 h-3.5 text-[var(--sh-accent)]" />
+                )}
+                <span>{processingVideo ? 'Reading video…' : 'Upload Video'}</span>
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,video/*,audio/*"
+                data-testid="local-file-upload-input"
+                onChange={handleLocalFile}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="sh-press sh-edge-glow inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full border border-[var(--sh-border)] text-[var(--sh-text)] hover:border-[var(--sh-accent)]/60"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Choose file</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Drag & drop media zone */}
+          <div
+            onDragOver={(e) => {
+              if (e.dataTransfer.types.includes('Files')) {
+                e.preventDefault();
+                setIsDraggingFile(true);
+              }
+            }}
+            onDragLeave={() => setIsDraggingFile(false)}
+            onDrop={handleDropFileInModal}
+            className={`rounded-2xl border border-dashed px-4 py-3 text-center transition-all ${
+              isDraggingFile
+                ? 'sh-drop-glow border-[var(--sh-accent)] bg-[var(--sh-accent-soft)]'
+                : 'border-[var(--sh-border)] bg-[var(--sh-surface-muted)]/45'
+            }`}
+          >
+            <p className="text-xs text-[var(--sh-muted)]">
+              Drag &amp; drop a local <span className="font-medium text-[var(--sh-text)]">MP4 / WebM / MOV</span> video, photo, or audio file here — or paste a link below.
+            </p>
           </div>
 
           {/* Link & Title */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="save-url" className="block text-xs font-medium text-[#57534E] dark:text-[#A1A1AA] mb-1">
+              <label htmlFor="save-url" className="block text-xs font-medium text-[var(--sh-muted)] mb-1">
                 Media or social link
               </label>
               <input
@@ -315,11 +432,11 @@ export function SaveReflectionModal({
                 onChange={(e) => setMediaUrl(e.target.value)}
                 onBlur={handleUrlBlur}
                 placeholder="Paste YouTube, Reel, TikTok, image, or audio URL"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-[#E5E3DD] dark:border-[#27272A] bg-[#F6F5F2] dark:bg-[#0B0B0C] text-[#141413] dark:text-[#F4F4F5]"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--sh-border)] bg-[var(--sh-surface-muted)]/60 text-[var(--sh-text)] focus:outline-none focus:ring-2 focus:ring-[var(--sh-accent)]/35"
               />
             </div>
             <div>
-              <label htmlFor="save-title" className="block text-xs font-medium text-[#57534E] dark:text-[#A1A1AA] mb-1">
+              <label htmlFor="save-title" className="block text-xs font-medium text-[var(--sh-muted)] mb-1">
                 Title
               </label>
               <input
@@ -328,7 +445,7 @@ export function SaveReflectionModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Short memory anchor"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-[#E5E3DD] dark:border-[#27272A] bg-[#F6F5F2] dark:bg-[#0B0B0C] text-[#141413] dark:text-[#F4F4F5]"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--sh-border)] bg-[var(--sh-surface-muted)]/60 text-[var(--sh-text)] focus:outline-none focus:ring-2 focus:ring-[var(--sh-accent)]/35"
               />
             </div>
           </div>
@@ -339,15 +456,43 @@ export function SaveReflectionModal({
                 src={mediaUrl}
                 alt="Preview"
                 referrerPolicy="no-referrer"
-                className="h-32 w-auto max-w-full object-contain rounded-xl border border-[#E5E3DD] dark:border-[#27272A] bg-[#E9E7E1] dark:bg-[#1A1A1E]"
+                className="h-32 w-auto max-w-full object-contain rounded-xl border border-[var(--sh-border)] bg-[var(--sh-surface-muted)]"
               />
+            </div>
+          )}
+
+          {canPreviewVideo && (
+            <div
+              data-testid="save-video-preview"
+              className="flex flex-col items-center gap-2 p-3 rounded-2xl border border-[var(--sh-border)] bg-[var(--sh-surface-muted)]/50"
+            >
+              <video
+                src={mediaUrl}
+                poster={posterUrl || undefined}
+                controls
+                muted
+                loop
+                playsInline
+                className="max-h-44 w-auto max-w-full rounded-xl bg-black/90 shadow-sm"
+              />
+              <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-[var(--sh-muted)]">
+                <span>{sourceLabel}</span>
+                {duration && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{duration}</span>
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
+                <span>{aspectRatio}</span>
+              </div>
             </div>
           )}
 
           {/* Optional Reflection Question 1 */}
           <div>
-            <label htmlFor="save-why" className="block text-xs font-semibold text-[#141413] dark:text-[#F4F4F5] mb-1">
-              Why are you saving this? <span className="font-normal text-[#78716C]">(optional now)</span>
+            <label htmlFor="save-why" className="block text-xs font-semibold text-[var(--sh-text)] mb-1">
+              Why are you saving this? <span className="font-normal text-[var(--sh-muted)]">(optional now)</span>
             </label>
             <textarea
               id="save-why"
@@ -355,14 +500,14 @@ export function SaveReflectionModal({
               value={whySaved}
               onChange={(e) => setWhySaved(e.target.value)}
               placeholder="What caught your eye — the lighting, pacing, texture, honesty, sound?"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-[#E5E3DD] dark:border-[#27272A] bg-[#F6F5F2] dark:bg-[#0B0B0C] text-[#141413] dark:text-[#F4F4F5]"
+              className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--sh-border)] bg-[var(--sh-surface-muted)]/60 text-[var(--sh-text)] focus:outline-none focus:ring-2 focus:ring-[var(--sh-accent)]/35"
             />
           </div>
 
           {/* Optional Reflection Question 2 */}
           <div className="space-y-2">
-            <label htmlFor="save-feeling" className="block text-xs font-semibold text-[#141413] dark:text-[#F4F4F5]">
-              What feeling does this give you? <span className="font-normal text-[#78716C]">(optional now)</span>
+            <label htmlFor="save-feeling" className="block text-xs font-semibold text-[var(--sh-text)]">
+              What feeling does this give you? <span className="font-normal text-[var(--sh-muted)]">(optional now)</span>
             </label>
             <input
               id="save-feeling"
@@ -370,7 +515,7 @@ export function SaveReflectionModal({
               value={feeling}
               onChange={(e) => setFeeling(e.target.value)}
               placeholder="e.g., Quiet Wonder, Warm Nostalgia, Creative Spark..."
-              className="w-full px-3 py-2 text-sm rounded-lg border border-[#E5E3DD] dark:border-[#27272A] bg-[#F6F5F2] dark:bg-[#0B0B0C] text-[#141413] dark:text-[#F4F4F5]"
+              className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--sh-border)] bg-[var(--sh-surface-muted)]/60 text-[var(--sh-text)] focus:outline-none focus:ring-2 focus:ring-[var(--sh-accent)]/35"
             />
             <div className="flex flex-wrap gap-1.5">
               {FEELING_PRESETS.map((preset) => (
@@ -386,10 +531,10 @@ export function SaveReflectionModal({
                       if (cat) setSuggestionNote(`Suggested: ${cat.name}`);
                     }
                   }}
-                  className={`px-2.5 py-1 text-xs rounded-md border transition-colors ${
+                  className={`sh-press sh-edge-glow px-2.5 py-1 text-xs rounded-full border ${
                     feeling === preset
-                      ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#1D4ED8] dark:text-[#60A5FA]'
-                      : 'border-[#E5E3DD] dark:border-[#27272A] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#F4F4F5]'
+                      ? 'border-[var(--sh-accent)] bg-[var(--sh-accent)] text-[var(--sh-accent-fg)]'
+                      : 'border-[var(--sh-border)] text-[var(--sh-muted)] hover:text-[var(--sh-text)]'
                   }`}
                 >
                   {preset}
@@ -402,14 +547,14 @@ export function SaveReflectionModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label htmlFor="save-cat" className="text-xs font-medium text-[#57534E] dark:text-[#A1A1AA]">
+                <label htmlFor="save-cat" className="text-xs font-medium text-[var(--sh-muted)]">
                   Mood category
                 </label>
                 <button
                   type="button"
                   disabled={classifying}
                   onClick={handleAutoCategorize}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--sh-accent)] hover:underline disabled:opacity-50"
                 >
                   {classifying && <Loader2 className="w-3 h-3 animate-spin" />}
                   <span>Auto-categorize</span>
@@ -423,7 +568,7 @@ export function SaveReflectionModal({
                   setUserPickedCategory(true);
                   setSuggestionNote('');
                 }}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-[#E5E3DD] dark:border-[#27272A] bg-[#F6F5F2] dark:bg-[#0B0B0C] text-[#141413] dark:text-[#F4F4F5]"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--sh-border)] bg-[var(--sh-surface-muted)] text-[var(--sh-text)]"
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -432,21 +577,21 @@ export function SaveReflectionModal({
                 ))}
               </select>
               {suggestionNote && (
-                <p className="text-[11px] text-[#78716C] dark:text-[#A1A1AA] mt-1">
+                <p className="text-[11px] text-[var(--sh-muted)] mt-1">
                   {suggestionNote}
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="save-ratio" className="block text-xs font-medium text-[#57534E] dark:text-[#A1A1AA] mb-1">
+              <label htmlFor="save-ratio" className="block text-xs font-medium text-[var(--sh-muted)] mb-1">
                 Frame aspect ratio
               </label>
               <select
                 id="save-ratio"
                 value={aspectRatio}
                 onChange={(e) => setAspectRatio(e.target.value as AspectRatioOption)}
-                className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-[#E5E3DD] dark:border-[#27272A] bg-[#F6F5F2] dark:bg-[#0B0B0C] text-[#141413] dark:text-[#F4F4F5]"
+                className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-[var(--sh-border)] bg-[var(--sh-surface-muted)] text-[var(--sh-text)]"
               >
                 {ASPECT_RATIO_OPTIONS.map((r) => (
                   <option key={r} value={r}>
@@ -463,25 +608,27 @@ export function SaveReflectionModal({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-[#E5E3DD] dark:border-[#27272A]">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-[var(--sh-border)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-[#57534E] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#F4F4F5]"
+              className="sh-press px-4 py-2 text-sm font-medium text-[var(--sh-muted)] hover:text-[var(--sh-text)]"
             >
               Cancel
             </button>
             <button
               type="button"
+              data-tactile="success"
               onClick={() => submitItem(true)}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-[#E5E3DD] dark:border-[#27272A] text-[#141413] dark:text-[#F4F4F5] hover:border-[#5E5CE6]"
+              className="sh-press sh-edge-glow px-4 py-2 text-sm font-medium rounded-full border border-[var(--sh-border)] text-[var(--sh-text)] hover:border-[var(--sh-accent)]/60"
             >
               Quick save
             </button>
             <button
               type="button"
+              data-tactile="success"
               onClick={() => submitItem(false)}
-              className="px-5 py-2 text-sm font-medium rounded-lg bg-[#141413] text-white dark:bg-[#F4F4F5] dark:text-[#141413] hover:opacity-90 transition-opacity"
+              className="sh-press sh-edge-glow px-5 py-2 text-sm font-semibold rounded-full bg-[var(--sh-accent)] text-[var(--sh-accent-fg)] hover:opacity-90"
             >
               Save with reflection
             </button>

@@ -70,7 +70,7 @@ export function MoodCard({
       onMouseLeave={handleMouseLeave}
     >
       <div
-        className={`relative w-full ${ratioClass} rounded-xl overflow-hidden bg-[#E9E7E1] dark:bg-[#1A1A1E] border border-[#E5E3DD] dark:border-[#27272A] transition-shadow group-hover:shadow-md`}
+        className={`sh-edge-glow relative w-full ${ratioClass} rounded-2xl overflow-hidden bg-[var(--sh-surface-muted)] border border-[var(--sh-border)] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:shadow-lg`}
       >
         {item.mediaType === 'video' ? (
           <HoverVideoMedia item={item} isHovered={isHovered} compact={compact} />
@@ -81,16 +81,16 @@ export function MoodCard({
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center p-5 text-center bg-gradient-to-br from-[#EAE8E2] to-[#DDDAD2] dark:from-[#1B1B20] dark:to-[#111114]">
+          <div className="w-full h-full flex flex-col items-center justify-center p-5 text-center bg-[var(--sh-surface-muted)]">
             {item.mediaType === 'audio' ? (
-              <Volume2 aria-hidden="true" className="w-7 h-7 text-[#57534E] dark:text-[#A1A1AA] mb-2" />
+              <Volume2 aria-hidden="true" className="w-7 h-7 text-[var(--sh-muted)] mb-2" />
             ) : (
-              <ImageIcon aria-hidden="true" className="w-7 h-7 text-[#57534E] dark:text-[#A1A1AA] mb-2" />
+              <ImageIcon aria-hidden="true" className="w-7 h-7 text-[var(--sh-muted)] mb-2" />
             )}
-            <span className="text-xs font-medium text-[#57534E] dark:text-[#A1A1AA] max-w-[180px] truncate">
+            <span className="text-xs font-medium text-[var(--sh-muted)] max-w-[180px] truncate">
               {item.sourceLabel || item.mediaType}
             </span>
           </div>
@@ -109,7 +109,7 @@ export function MoodCard({
           type="button"
           onClick={() => onOpenLightbox(item)}
           aria-label={`Inspect and zoom ${item.title}`}
-          className="absolute inset-0 w-full h-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#5E5CE6]"
+          className="absolute inset-0 w-full h-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--sh-accent)]"
         />
 
         {/* Subtle zoom icon on hover */}
@@ -155,12 +155,12 @@ export function MoodCard({
         <button
           type="button"
           onClick={() => onOpenLightbox(item)}
-          className="text-left w-full text-sm font-semibold text-[#141413] dark:text-[#F4F4F5] hover:text-[#5E5CE6] dark:hover:text-[#A5A3FF] transition-colors truncate"
+          className="text-left w-full text-sm font-semibold text-[var(--sh-text)] hover:text-[var(--sh-accent)] transition-colors truncate"
         >
           {item.title}
         </button>
 
-        <div className="mt-1 flex items-center gap-1.5 text-xs text-[#78716C] dark:text-[#A1A1AA] truncate">
+        <div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--sh-muted)] truncate">
           {category && (
             <>
               <span
@@ -178,7 +178,7 @@ export function MoodCard({
         </div>
 
         {!compact && (
-          <p className="mt-1.5 text-xs text-[#57534E] dark:text-[#A1A1AA] line-clamp-2 leading-relaxed">
+          <p className="mt-1.5 text-xs text-[var(--sh-muted)] line-clamp-2 leading-relaxed">
             {item.whySaved}
           </p>
         )}

@@ -2,12 +2,15 @@ import type {
   AlignmentGuide,
   AspectRatioOption,
   CanvasBoard,
+  CanvasFilterState,
   CanvasGroup,
   CanvasNodeLayout,
   CanvasNote,
   CanvasState,
   MediaType,
   MoodItem,
+  NoteColorId,
+  NoteFontId,
 } from '../types/mood';
 
 export const MIN_CARD_WIDTH = 120;
@@ -580,3 +583,260 @@ export function redoHistory<T>(stack: HistoryStack<T>): HistoryStack<T> {
     future: stack.future.slice(1),
   };
 }
+
+export interface NoteColorPreset {
+  id: NoteColorId;
+  label: string;
+  swatch: string;
+  lightBg: string;
+  lightBorder: string;
+  lightText: string;
+  lightMuted: string;
+  darkBg: string;
+  darkBorder: string;
+  darkText: string;
+  darkMuted: string;
+}
+
+export const NOTE_COLOR_PRESETS: NoteColorPreset[] = [
+  {
+    id: 'amber',
+    label: 'Warm Amber',
+    swatch: '#F59E0B',
+    lightBg: '#FEFCE8',
+    lightBorder: '#FDE68A',
+    lightText: '#422006',
+    lightMuted: '#854D0E',
+    darkBg: '#252013',
+    darkBorder: '#5C4B1D',
+    darkText: '#FEF3C7',
+    darkMuted: '#FCD34D',
+  },
+  {
+    id: 'sky',
+    label: 'Soft Sky',
+    swatch: '#38BDF8',
+    lightBg: '#F0F9FF',
+    lightBorder: '#BAE6FD',
+    lightText: '#0C4A6E',
+    lightMuted: '#0369A1',
+    darkBg: '#12202A',
+    darkBorder: '#1E4E6E',
+    darkText: '#E0F2FE',
+    darkMuted: '#7DD3FC',
+  },
+  {
+    id: 'sage',
+    label: 'Sage Mist',
+    swatch: '#4ADE80',
+    lightBg: '#F0FDF4',
+    lightBorder: '#BBF7D0',
+    lightText: '#14532D',
+    lightMuted: '#15803D',
+    darkBg: '#132419',
+    darkBorder: '#235234',
+    darkText: '#DCFCE7',
+    darkMuted: '#86EFAC',
+  },
+  {
+    id: 'rose',
+    label: 'Blush Rose',
+    swatch: '#FB7185',
+    lightBg: '#FFF1F2',
+    lightBorder: '#FECDD3',
+    lightText: '#881337',
+    lightMuted: '#BE123C',
+    darkBg: '#271419',
+    darkBorder: '#632637',
+    darkText: '#FFE4E6',
+    darkMuted: '#FDA4AF',
+  },
+  {
+    id: 'lavender',
+    label: 'Soft Violet',
+    swatch: '#A78BFA',
+    lightBg: '#F5F3FF',
+    lightBorder: '#DDD6FE',
+    lightText: '#2E1065',
+    lightMuted: '#6D28D9',
+    darkBg: '#1D182C',
+    darkBorder: '#43356E',
+    darkText: '#EDE9FE',
+    darkMuted: '#C4B5FD',
+  },
+  {
+    id: 'slate',
+    label: 'Graphite Paper',
+    swatch: '#94A3B8',
+    lightBg: '#F8FAFC',
+    lightBorder: '#CBD5E1',
+    lightText: '#0F172A',
+    lightMuted: '#475569',
+    darkBg: '#181A20',
+    darkBorder: '#333846',
+    darkText: '#E2E8F0',
+    darkMuted: '#94A3B8',
+  },
+];
+
+export interface NoteFontPreset {
+  id: NoteFontId;
+  label: string;
+  cssFamily: string;
+  sample: string;
+}
+
+export const NOTE_FONT_PRESETS: NoteFontPreset[] = [
+  { id: 'sans', label: 'Sans', cssFamily: '"Plus Jakarta Sans", -apple-system, sans-serif', sample: 'Aa' },
+  { id: 'serif', label: 'Serif', cssFamily: '"Fraunces", Georgia, serif', sample: 'Aa' },
+  { id: 'mono', label: 'Mono', cssFamily: '"JetBrains Mono", ui-monospace, monospace', sample: 'Aa' },
+];
+
+export function getNoteColorPreset(colorId?: NoteColorId): NoteColorPreset {
+  return NOTE_COLOR_PRESETS.find((c) => c.id === colorId) || NOTE_COLOR_PRESETS[0];
+}
+
+export function getNoteFontPreset(fontId?: NoteFontId): NoteFontPreset {
+  return NOTE_FONT_PRESETS.find((f) => f.id === fontId) || NOTE_FONT_PRESETS[0];
+}
+
+/**
+ * Splits a multi-paragraph note string into wrapped lines fitting maxCharsPerLine
+ * (used as a deterministic pure helper for tests and fallback rendering).
+ */
+export function wrapTextLines(text: string, maxCharsPerLine: number): string[] {
+  const limit = Math.max(8, Math.floor(maxCharsPerLine));
+  const paragraphs = text.split('\n');
+  const lines: string[] = [];
+
+  for (const para of paragraphs) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      lines.push('');
+      continue;
+    }
+    let current = '';
+    for (const word of words) {
+      if (!current) {
+        current = word;
+      } else if (current.length + 1 + word.length <= limit) {
+        current += ` ${word}`;
+      } else {
+        lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+  }
+  return lines;
+}
+
+export const DEFAULT_CONNECTOR_COLORS = [
+  '#5E5CE6', // Stitch Indigo
+  '#EC4899', // Rose
+  '#0D9488', // Teal
+  '#D97706', // Amber
+  '#64748B', // Slate
+] as const;
+
+export const EMPTY_CANVAS_FILTERS: CanvasFilterState = {
+  categoryId: null,
+  mediaType: 'all',
+  feeling: null,
+  reflectionStatus: 'all',
+};
+
+export function countActiveFilters(filters: CanvasFilterState): number {
+  let count = 0;
+  if (filters.categoryId) count += 1;
+  if (filters.mediaType !== 'all') count += 1;
+  if (filters.feeling) count += 1;
+  if (filters.reflectionStatus !== 'all') count += 1;
+  return count;
+}
+
+export function matchesCanvasFilters(
+  item: Pick<MoodItem, 'categoryId' | 'mediaType' | 'feeling' | 'whySaved'>,
+  filters: CanvasFilterState
+): boolean {
+  if (filters.categoryId && item.categoryId !== filters.categoryId) return false;
+  if (filters.mediaType !== 'all' && item.mediaType !== filters.mediaType) return false;
+  if (filters.feeling && item.feeling.trim().toLowerCase() !== filters.feeling.trim().toLowerCase()) {
+    return false;
+  }
+  const why = (item.whySaved || '').trim();
+  const feel = (item.feeling || '').trim();
+  const missing = !why || !feel || why === 'Pending reflection' || feel === 'Unsorted';
+  if (filters.reflectionStatus === 'missing' && !missing) return false;
+  if (filters.reflectionStatus === 'reflected' && missing) return false;
+  return true;
+}
+
+export function estimateNoteHeight(note: Pick<CanvasNote, 'text' | 'width'>): number {
+  const charsPerLine = Math.max(12, Math.floor((note.width - 28) / 7.2));
+  const lines = wrapTextLines(note.text || 'Note', charsPerLine);
+  return Math.max(96, 48 + lines.length * 19);
+}
+
+export interface ConnectorGeometry {
+  start: { x: number; y: number };
+  end: { x: number; y: number };
+  cp1: { x: number; y: number };
+  cp2: { x: number; y: number };
+  mid: { x: number; y: number };
+  svgPath: string;
+  endAngleRad: number;
+}
+
+/**
+ * Picks the closest edge midpoints between two canvas bounding boxes and builds
+ * a smooth cubic Bezier path for both SVG display and HTML5 Canvas PNG export.
+ */
+export function getConnectorGeometry(
+  fromBox: BoundingBox,
+  toBox: BoundingBox
+): ConnectorGeometry {
+  const fcx = fromBox.x + fromBox.width / 2;
+  const fcy = fromBox.y + fromBox.height / 2;
+  const tcx = toBox.x + toBox.width / 2;
+  const tcy = toBox.y + toBox.height / 2;
+
+  const dx = tcx - fcx;
+  const dy = tcy - fcy;
+
+  let start: { x: number; y: number };
+  let end: { x: number; y: number };
+  let cp1: { x: number; y: number };
+  let cp2: { x: number; y: number };
+
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    const goRight = dx >= 0;
+    start = { x: goRight ? fromBox.x + fromBox.width : fromBox.x, y: fcy };
+    end = { x: goRight ? toBox.x : toBox.x + toBox.width, y: tcy };
+    const curve = Math.max(48, Math.min(180, Math.abs(end.x - start.x) * 0.45));
+    cp1 = { x: start.x + (goRight ? curve : -curve), y: start.y };
+    cp2 = { x: end.x + (goRight ? -curve : curve), y: end.y };
+  } else {
+    const goDown = dy >= 0;
+    start = { x: fcx, y: goDown ? fromBox.y + fromBox.height : fromBox.y };
+    end = { x: tcx, y: goDown ? toBox.y : toBox.y + toBox.height };
+    const curve = Math.max(48, Math.min(180, Math.abs(end.y - start.y) * 0.45));
+    cp1 = { x: start.x, y: start.y + (goDown ? curve : -curve) };
+    cp2 = { x: end.x, y: end.y + (goDown ? -curve : curve) };
+  }
+
+  // Exact cubic Bezier midpoint at t = 0.5
+  const mid = {
+    x: 0.125 * start.x + 0.375 * cp1.x + 0.375 * cp2.x + 0.125 * end.x,
+    y: 0.125 * start.y + 0.375 * cp1.y + 0.375 * cp2.y + 0.125 * end.y,
+  };
+
+  // Tangent direction arriving at end point for crisp arrowhead rotation
+  const endAngleRad = Math.atan2(end.y - cp2.y, end.x - cp2.x);
+
+  const svgPath = `M ${Math.round(start.x)} ${Math.round(start.y)} C ${Math.round(cp1.x)} ${Math.round(cp1.y)}, ${Math.round(cp2.x)} ${Math.round(cp2.y)}, ${Math.round(end.x)} ${Math.round(end.y)}`;
+
+  return { start, end, cp1, cp2, mid, svgPath, endAngleRad };
+}
+
+
