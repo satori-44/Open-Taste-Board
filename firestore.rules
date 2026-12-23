@@ -1,0 +1,198 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidHex(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'themePreference', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'themePreference', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.displayName, 1, 120)
+        && (data.themePreference == 'light' || data.themePreference == 'dark')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: MoodCategory
+    function isValidMoodCategory(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'description', 'feelingKeywords', 'accentHex', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'description', 'feelingKeywords', 'accentHex', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.name, 1, 60)
+        && isValidString(data.description, 0, 240)
+        && isValidString(data.feelingKeywords, 0, 240)
+        && isValidHex(data.accentHex)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: MoodItem
+    function isValidMoodItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'mediaType', 'mediaUrl', 'posterUrl',
+          'sourceLabel', 'whySaved', 'feeling', 'categoryId',
+          'aspectRatio', 'duration', 'aiAnalysis', 'transcript',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'mediaType', 'mediaUrl', 'posterUrl',
+          'sourceLabel', 'whySaved', 'feeling', 'categoryId',
+          'aspectRatio', 'duration', 'aiAnalysis', 'transcript',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.title, 1, 140)
+        && (data.mediaType == 'image' || data.mediaType == 'video' || data.mediaType == 'audio')
+        && isValidString(data.mediaUrl, 1, 2000)
+        && isValidString(data.posterUrl, 0, 2000)
+        && isValidString(data.sourceLabel, 0, 80)
+        && isValidString(data.whySaved, 1, 600)
+        && isValidString(data.feeling, 1, 160)
+        && isValidId(data.categoryId)
+        && (
+          data.aspectRatio == '1:1' || data.aspectRatio == '2:3' ||
+          data.aspectRatio == '3:2' || data.aspectRatio == '3:4' ||
+          data.aspectRatio == '4:3' || data.aspectRatio == '9:16' ||
+          data.aspectRatio == '16:9' || data.aspectRatio == '21:9'
+        )
+        && isValidString(data.duration, 0, 24)
+        && isValidString(data.aiAnalysis, 0, 2000)
+        && isValidString(data.transcript, 0, 4000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ChatMessage
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['ownerId', 'role', 'text', 'modelLabel', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'role', 'text', 'modelLabel', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && (data.role == 'user' || data.role == 'assistant')
+        && isValidString(data.text, 1, 6000)
+        && isValidString(data.modelLabel, 0, 80)
+        && data.createdAt is timestamp;
+    }
+
+    // User profile (owner-only isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'themePreference', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // User mood categories
+      match /categories/{categoryId} {
+        allow get: if isValidId(userId) && isValidId(categoryId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(categoryId)
+          && isOwner(userId)
+          && isValidMoodCategory(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(categoryId)
+          && isOwner(userId)
+          && isValidMoodCategory(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'feelingKeywords', 'accentHex', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(categoryId) && isOwner(userId);
+      }
+
+      // User mood items (images, videos, audio)
+      match /items/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidMoodItem(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/categories/$(incoming().categoryId));
+        allow update: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidMoodItem(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'whySaved', 'feeling', 'categoryId', 'updatedAt'])
+              && existsAfter(/databases/$(database)/documents/users/$(userId)/categories/$(incoming().categoryId))) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['aiAnalysis', 'transcript', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['mediaUrl', 'posterUrl', 'aspectRatio', 'duration', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      // User curator chat messages
+      match /chatMessages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(messageId)
+          && isOwner(userId)
+          && isValidChatMessage(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+    }
+  }
+}

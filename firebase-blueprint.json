@@ -1,0 +1,256 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user settings and profile document.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name shown in the workspace."
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "Preferred gallery appearance."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerId", "displayName", "themePreference", "createdAt", "updatedAt"]
+    },
+    "MoodCategory": {
+      "title": "MoodCategory",
+      "description": "Emotional mood category that organizes saved items.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Human-readable mood category title."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Short description of the feeling this category captures."
+        },
+        "feelingKeywords": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Comma-separated keywords associated with this mood."
+        },
+        "accentHex": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "maxLength": 7,
+          "description": "Subtle color swatch representing the mood."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerId", "name", "description", "feelingKeywords", "accentHex", "createdAt", "updatedAt"]
+    },
+    "MoodItem": {
+      "title": "MoodItem",
+      "description": "Saved image, video, audio, or link item with emotional reflection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Item title or caption."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["image", "video", "audio"],
+          "description": "Section where this item belongs."
+        },
+        "mediaUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Source URL or bundled relative asset path."
+        },
+        "posterUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000,
+          "description": "Optional poster thumbnail URL for video or audio items."
+        },
+        "sourceLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Platform or capture source (e.g., Instagram Reel, Screenshot, Studio)."
+        },
+        "whySaved": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "User reflection explaining why they saved this item."
+        },
+        "feeling": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Feeling or emotional resonance this item gives the user."
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Assigned mood category document ID."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "21:9"],
+          "description": "Aspect ratio hint for grid framing."
+        },
+        "duration": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "Optional duration string for video or audio items."
+        },
+        "aiAnalysis": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000,
+          "description": "Optional Gemini visual, video, or transcript analysis note."
+        },
+        "transcript": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4000,
+          "description": "Optional audio transcript text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "mediaType",
+        "mediaUrl",
+        "posterUrl",
+        "sourceLabel",
+        "whySaved",
+        "feeling",
+        "categoryId",
+        "aspectRatio",
+        "duration",
+        "aiAnalysis",
+        "transcript",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single message inside the user's curator conversation history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Message speaker role."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000,
+          "description": "Message text content."
+        },
+        "modelLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Human-readable model label used for assistant responses."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["ownerId", "role", "text", "modelLabel", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only profile and preference document."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/MoodCategory" },
+      "description": "User's custom and default mood categories."
+    },
+    "/users/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/MoodItem" },
+      "description": "User's saved mood board images, videos, and audio entries."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "User's saved curator conversation messages."
+    }
+  }
+}

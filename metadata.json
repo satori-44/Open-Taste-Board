@@ -1,0 +1,6 @@
+{
+  "name": "Stillhouse",
+  "description": "An intentional mood board archive with zoomable image, video, and audio collections, floating Android capture workflow, emotional reflection categorization, and Gemini curation.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
