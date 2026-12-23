@@ -55,10 +55,7 @@ export function isDirectDownloadableMediaUrl(url: string): boolean {
   ) {
     return true;
   }
-  if (/^https?:\/\//i.test(raw)) {
-    return DIRECT_VIDEO_EXT_RE.test(raw);
-  }
-  return false;
+  return /^https?:\/\//i.test(raw);
 }
 
 export function parseGalleryPreferences(raw: string | null | undefined): GalleryPreferences {

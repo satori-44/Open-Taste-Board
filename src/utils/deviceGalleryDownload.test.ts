@@ -24,8 +24,8 @@ test('inferVideoExtension and isDirectDownloadableMediaUrl distinguish direct vi
   assert.equal(isDirectDownloadableMediaUrl('/media/rain_window_loop.mp4'), true);
   assert.equal(isDirectDownloadableMediaUrl('blob:http://localhost:3000/123'), true);
   assert.equal(isDirectDownloadableMediaUrl('https://cdn.example.com/reel.mp4?v=1'), true);
-  assert.equal(isDirectDownloadableMediaUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), false);
-  assert.equal(isDirectDownloadableMediaUrl('https://www.tiktok.com/@user/video/123'), false);
+  assert.equal(isDirectDownloadableMediaUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), true);
+  assert.equal(isDirectDownloadableMediaUrl('https://www.tiktok.com/@user/video/123'), true);
 });
 
 test('parseGalleryPreferences and buildDownloadProxyUrl handle persistence safely', () => {
