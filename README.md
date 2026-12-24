@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/satori-44/Open-Taste-Board/main/.github/banner.jpg" alt="Open-Taste-Board banner" width="100%" />
+</p>
+
 <div align="center">
 
 # Open Taste Board — Stillhouse
